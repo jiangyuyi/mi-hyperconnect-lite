@@ -156,6 +156,18 @@ jobs:
           # Launcher / firewall / uninstall scripts, shared with scripts/package-release.ps1.
           Get-ChildItem -LiteralPath "scripts/windows-dist" -Force | Copy-Item -Destination "dist/${{ matrix.artifact }}" -Recurse -Force
           ./scripts/explorer/build.ps1 -Destination "dist/${{ matrix.artifact }}"
+          $env:MI_MENU_ROOT = (Resolve-Path "dist/${{ matrix.artifact }}").Path
+          if ([Environment]::OSVersion.Version.Build -ge 22000) {
+            try {
+              $env:MI_MENU_ACTION = 'Install'
+              powershell.exe -NoProfile -NonInteractive -Command (Get-Content crates/app/src/shell_menu/package.ps1 -Raw)
+              if ($LASTEXITCODE) { throw 'Native extension registration failed' }
+            } finally {
+              $env:MI_MENU_ACTION = 'Remove'
+              powershell.exe -NoProfile -NonInteractive -Command (Get-Content crates/app/src/shell_menu/package.ps1 -Raw)
+              if ($LASTEXITCODE) { throw 'Native extension removal failed' }
+            }
+          }
           Compress-Archive -Path "dist/${{ matrix.artifact }}/*" -DestinationPath "dist/${{ matrix.artifact }}.zip" -Force
           $verifyDir = Join-Path ([System.IO.Path]::GetTempPath()) ("mhc-verify-" + [System.Guid]::NewGuid().ToString("N"))
           try {
@@ -225,6 +237,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          body: |
+            Windows 11 x64 原生右键菜单预览版。请完整解压 Windows ZIP 到固定目录，退出旧版本后启动新程序。设置中关闭再开启右键菜单，确认管理员提示以注册未签名测试扩展。取消仍可使用传统菜单。若未刷新请重启资源管理器。迁移目录前请关闭开关，旧的手工菜单需自行移除。
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             release-assets/*.zip
