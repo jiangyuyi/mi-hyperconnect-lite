@@ -171,6 +171,7 @@ foreach ($rel in $requiredWinDistFiles) {
 }
 Assert-NoReparsePointInTree -Path $winDist
 Get-ChildItem -LiteralPath $winDist -Force | Copy-Item -Destination $pkgDir -Recurse -Force
+& "$RepoRoot\scripts\explorer\build.ps1" -Destination $pkgDir
 
 Compress-Archive -Path "$pkgDir\*" -DestinationPath $zipPath -Force
 
